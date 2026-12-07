@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV まとめ(複数の CSV を1つに結合)</title>
+<meta name="description" content="複数の CSV ファイルを1つにまとめます。列の順番が違っても列名で揃えます。Shift_JIS も読めます。ファイルはどこにも送りません。">
+<link rel="canonical" href="https://gyomukit.github.io/csvmerge/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV まとめ">
+<meta property="og:description" content="複数の CSV ファイルを1つにまとめます。列の順番が違っても列名で揃えます。">
+<meta property="og:url" content="https://gyomukit.github.io/csvmerge/">
+<meta property="og:image" content="https://gyomukit.github.io/csvmerge/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --ink: #1d1d1f; --sub: #5f6168; --line: #e3e3e8; --bg: #fafafa; --panel: #fff; --accent: #1f6f5c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--bg); line-height: 1.6;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 24px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .lead { margin: 0; color: var(--sub); font-size: 14px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; }
+  .drop { display: block; margin-top: 20px; border: 2px dashed #c9cad1; border-radius: 10px; background: var(--panel); padding: 36px 20px; text-align: center; cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, #fff); }
+  .drop svg { width: 28px; height: 28px; color: var(--sub); }
+  .drop p { margin: 6px 0 0; color: var(--sub); font-size: 14px; }
+  .drop b { color: var(--ink); }
+  .files { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .files li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); }
+  .files li:last-child { border-bottom: 1px solid var(--line); }
+  .files .n { overflow-wrap: anywhere; }
+  .files .m { color: var(--sub); font-size: 13px; white-space: nowrap; }
+  .files button { border: 0; background: none; padding: 4px; color: var(--sub); cursor: pointer; display: inline-flex; }
+  .files button svg { width: 16px; height: 16px; }
+  .opts { display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; margin-top: 14px; }
+  .opts label { display: flex; gap: 6px; align-items: center; }
+  .bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 16px; }
+  button.primary { font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 8px 16px; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+  button.primary:disabled { opacity: .4; cursor: default; }
+  button.primary svg { width: 16px; height: 16px; }
+  .notes { color: #a15c00; font-size: 13px; margin: 8px 0 0; padding-left: 1.2em; }
+  .tablewrap { overflow: auto; max-height: 460px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-top: 10px; }
+  table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  th { position: sticky; top: 0; background: #f4f4f6; font-weight: 600; }
+  .hint { color: var(--sub); font-size: 12px; }
+  .more { max-width: 1080px; margin: 0 auto; padding: 8px 20px 40px; font-size: 14px; color: var(--sub); }
+  .more h2 { color: var(--ink); }
+  .more a { color: var(--accent); font-weight: 600; }
+  .more ul { padding-left: 1.2em; margin: 0; }
+  footer { text-align: center; color: var(--sub); font-size: 12px; padding: 0 20px 32px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CSV まとめ</h1>
+  <p class="lead">複数の CSV を1つにまとめます。ファイルはこのブラウザの中で読むだけで、どこにも送りません。</p>
+
+  <label class="drop" id="drop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+    <p><b>CSV をここにドロップ</b> するか、クリックして選ぶ(まとめて何個でも)</p>
+    <input type="file" id="pick" accept=".csv,.tsv,.txt,text/csv" multiple hidden>
+  </label>
+
+  <div id="after" hidden>
+    <h2>ファイル <span class="hint" id="fcount"></span></h2>
+    <ul class="files" id="files"></ul>
+    <div class="opts">
+      <label><input type="checkbox" id="header" checked> 1行目は見出し(列名で揃える)</label>
+      <label><input type="checkbox" id="fileCol" checked> 先頭に「ファイル名」の列を足す</label>
+    </div>
+    <ul class="notes" id="notes"></ul>
+    <div class="bar">
+      <span class="hint" id="summary"></span>
+      <button type="button" class="primary" id="save">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        まとめた CSV を保存</button>
+    </div>
+    <div class="tablewrap"><table id="table"></table></div>
+    <p class="hint">先頭の 50 行だけ表示しています。保存されるファイルには全部入ります(Excel で開ける UTF-8)。</p>
+  </div>
+</div>
+
+<div class="more">
+  <h2>メモ</h2>
+  <ul>
+    <li>列の並びがファイルごとに違っても、1行目の列名が同じなら同じ列にまとめます。</li>
+    <li>文字コードは UTF-8 と Shift_JIS(Excel で保存した CSV)を自動で見分けます。</li>
+  </ul>
+  <h2>Excel のファイルのままでまとめたいとき</h2>
+  <p>毎月届く .xlsx を、フォルダに入れてダブルクリックで集計する Windows 用のツールを <a href="https://gyomukit.booth.pm/items/8929986" target="_blank" rel="noopener">BOOTH</a> に置いてます。</p>
+  <h2>ほかのツール</h2>
+  <p><a href="https://gyomukit.github.io/">gyomukit のツール一覧</a></p>
+</div>
+<footer><a href="https://gyomukit.github.io/">gyomukit</a></footer>
+
+<script src="csvmerge.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var files = []; // { name, rows, encoding }
+  var result = null;
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function add(list) {
+    var jobs = Array.prototype.map.call(list, function (f) {
+      return f.arrayBuffer().then(function (buf) {
+        var d = CsvMerge.decode(new Uint8Array(buf));
+        return { name: f.name, rows: CsvMerge.parse(d.text), encoding: d.encoding };
+      });
+    });
+    Promise.all(jobs).then(function (got) {
+      files = files.concat(got);
+      files.sort(function (a, b) { return a.name.localeCompare(b.name, "ja", { numeric: true }); });
+      render();
+    });
+  }
+
+  function render() {
+    $("after").hidden = !files.length;
+    $("fcount").textContent = files.length + "個";
+    $("files").innerHTML = files.map(function (f, i) {
+      var n = Math.max(0, f.rows.length - ($("header").checked ? 1 : 0));
+      return '<li><span class="n">' + esc(f.name) + '</span><span class="m">' + n + '行</span><span class="m">' + f.encoding + '</span>' +
+        '<button type="button" data-del="' + i + '" aria-label="外す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>';
+    }).join("");
+    result = CsvMerge.merge(files, { header: $("header").checked, fileColumn: $("fileCol").checked });
+    $("notes").innerHTML = result.notes.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("");
+    $("summary").textContent = result.rows.length + "行 × " + result.header.length + "列";
+    $("save").disabled = !result.rows.length;
+    var head = "<tr>" + result.header.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr>";
+    var body = result.rows.slice(0, 50).map(function (r) { return "<tr>" + r.map(function (v) { return '<td title="' + esc(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("");
+    $("table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
+  }
+
+  var drop = $("drop");
+  drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+  drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); add(e.dataTransfer.files); });
+  $("pick").addEventListener("change", function () { add(this.files); this.value = ""; });
+  $("files").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-del]");
+    if (!b) return;
+    files.splice(Number(b.dataset.del), 1); render();
+  });
+  $("header").addEventListener("change", render);
+  $("fileCol").addEventListener("change", render);
+  $("save").addEventListener("click", function () {
+    if (!result || !result.rows.length) return;
+    var blob = new Blob([CsvMerge.toCSV(result.header, result.rows, $("header").checked || $("fileCol").checked)], { type: "text/csv" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "まとめ.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  });
+
+  // 見本(#sample)
+  if (location.hash === "#sample") {
+    files = [
+      { name: "売上_2026-10.csv", encoding: "Shift_JIS", rows: [["日付", "担当", "金額"], ["10/1", "佐藤", "12000"], ["10/3", "鈴木", "8500"]] },
+      { name: "売上_2026-11.csv", encoding: "UTF-8", rows: [["日付", "金額", "担当", "メモ"], ["11/2", "15000", "佐藤", "新規"], ["11/9", "4300", "田中", ""]] }
+    ];
+    render();
+  }
+})();
+</script>
+</body>
+</html>
